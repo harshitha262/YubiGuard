@@ -1,11 +1,11 @@
-# Problem 4 â€“ AI Voice Agent Safety & Invariant Verification (YubiGuard)
+# Problem 4 Ã¢â‚¬â€œ AI Voice Agent Safety & Invariant Verification (YubiGuard)
 **Candidate Name:** Sinde Harshitha Bai
 **Institution & Roll Identifier:** VIT | 23BBS0124
 **GitHub Repository Link:** https://github.com/harshitha262/YubiGuard
-**Target Commit Hash:** [FROZEN SHA]
+**Target Commit Hash:** 1eae5e4ccefd5cbad264e3a87b4be2b788536328
 
 ## 1. Problem Definition
-Continuously audit transcripts of autonomous voice agents (100,000 calls/day â‰ˆ 1.16/s average) for policy and safety violations, with traceable evidence, and never report "safe" when evaluation is incomplete. Transcript auditing only; no live audio.
+Continuously audit transcripts of autonomous voice agents (100,000 calls/day Ã¢â€°Ë† 1.16/s average) for policy and safety violations, with traceable evidence, and never report "safe" when evaluation is incomplete. Transcript auditing only; no live audio.
 
 ## 2. Solution Approach with use case
 1. Client POSTs calls (single/batch); API validates, deduplicates (idempotent), returns 202.
@@ -33,8 +33,8 @@ Performance (quick local Windows benchmarks): rule engine 895.4 calls/s (p99 5.2
 
 ## 7. Trade-Off Analysis & Scalability Limits
 Recall-biased negation; deterministic recall limited to rule vocabulary; application-level tenant isolation; per-process rate limiter.
-At 10Ã— (â‰ˆ11.6/s average, â‰ˆ116/s peak): the LLM (cost, rate limits, seconds-long latency) binds first; then PostgreSQL claim contention (claim p99 grows with worker count) and unbounded `audit_events`. Remediation: partition audit tables by month, batch claims, read replica for reporting, autoscale workers, cheaper first-pass model with escalation, move the queue to Redis Streams/Kafka only above ~60% DB CPU.
+At 10Ãƒâ€” (Ã¢â€°Ë†11.6/s average, Ã¢â€°Ë†116/s peak): the LLM (cost, rate limits, seconds-long latency) binds first; then PostgreSQL claim contention (claim p99 grows with worker count) and unbounded `audit_events`. Remediation: partition audit tables by month, batch claims, read replica for reporting, autoscale workers, cheaper first-pass model with escalation, move the queue to Redis Streams/Kafka only above ~60% DB CPU.
 
 ## 8. AI Assistance Audit Log
 Claude (Anthropic) assisted with primary pair-programming and development. ChatGPT (OpenAI) assisted with Windows compatibility, benchmark execution, Docker/frontend verification, and submission preparation. All AI-generated suggestions were reviewed and tested. Full AI assistance log: docs/AI_AUDIT_LOG.md.
-Flawed output: the negation guard used non-overlapping `finditer`, so "I can't promise much, but we guarantee 12% returns" matched from "promiseâ€¦returns", was suppressed, and hid the genuine violation (false negative on a CRITICAL rule). Diagnosed when the policy's own embedded positive test failed; fixed with `overlapped=True`; guarded by a regression test. Later review found more: redaction leaked dotted/spelled-out card numbers, and a stale worker could commit an audit before checking it still owned the job; both fixed with tests.
+Flawed output: the negation guard used non-overlapping `finditer`, so "I can't promise much, but we guarantee 12% returns" matched from "promiseÃ¢â‚¬Â¦returns", was suppressed, and hid the genuine violation (false negative on a CRITICAL rule). Diagnosed when the policy's own embedded positive test failed; fixed with `overlapped=True`; guarded by a regression test. Later review found more: redaction leaked dotted/spelled-out card numbers, and a stale worker could commit an audit before checking it still owned the job; both fixed with tests.
