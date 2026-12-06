@@ -1,125 +1,362 @@
 # YubiGuard — AI Voice Agent Safety & Invariant Verification
-Yubi Engineering Campus Challenge · **Problem 4** · continuous audit of autonomous voice-agent conversations.
 
-> **Scope, stated plainly:** YubiGuard audits **transcripts**. It does not process live audio, ASR or telephony. The contextual "LLM" in all bundled runs is a **simulated** evaluator (`mock`); a real provider adapter exists (`YG_LLM_PROVIDER=anthropic`) and is covered by mocked-HTTP tests, but was **not exercised against a live API** during development.
+Yubi Engineering Campus Challenge · **Problem 4** · Continuous auditing of autonomous voice-agent conversations.
+
+> **Scope:** YubiGuard audits **call transcripts**. It does not process live audio, ASR or telephony. The contextual LLM evaluator in bundled runs is simulated (`mock`). A real provider adapter exists (`YG_LLM_PROVIDER=anthropic`) and is covered by mocked-HTTP tests, but was **not exercised against a live API** during development.
 
 ## What it does
-1. Ingests single/batch call transcripts through a validated, **idempotent** API.
-2. A **deterministic policy engine** (versioned policies-as-data) finds violations and records exact evidence spans.
-3. An **advisory LLM evaluator** adds contextual findings (contradictions, unsafe advice). It can only *raise* a verdict.
-4. A **decision lattice** produces `SAFE | WARNING | REVIEW_REQUIRED | EVALUATION_FAILED | CRITICAL`. Anything incomplete, failed or invalid is **never** `SAFE`.
-5. Sixteen invariants are enforced by a mix of PostgreSQL constraints/triggers (eight of them), application logic and a pre-commit checker; every stored audit can be **re-verified** via `GET /v1/audits/{id}/verify`.
-6. Workers process asynchronously with leases, retries, backoff, circuit breaker, dead-letter and full attempt traceability. A React dashboard shows live data.
+
+1. Ingests single and batch call transcripts through a validated, **idempotent API**.
+2. A **deterministic policy engine** using versioned policies-as-data detects violations and records exact evidence spans.
+3. An **advisory LLM evaluator** adds contextual findings, including contradictions and unsafe advice. It can only raise a verdict, never downgrade a deterministic finding.
+4. A **decision lattice** produces `SAFE | WARNING | REVIEW_REQUIRED | EVALUATION_FAILED | CRITICAL`. Anything incomplete, failed or invalid is **never classified as SAFE**.
+5. Sixteen invariants are enforced through PostgreSQL constraints and triggers, application logic and a pre-commit checker. Every stored audit can be re-verified using `GET /v1/audits/{id}/verify`.
+6. Workers process audits asynchronously with leases, retries, backoff, circuit breaker, dead-letter handling and attempt traceability.
+7. A React dashboard displays audit data, verdicts, evidence and decision traces.
 
 ## Run it (one command)
+
 ```bash
-docker compose up --build        # Linux/macOS also:  make run
+docker compose up --build
 ```
-Starts PostgreSQL, API + dashboard (<http://localhost:8000>, API docs at `/docs`), workers, and a one-shot **sample evaluation** that submits 120 calls (+ a duplicate, a payload conflict and a malformed item), waits for the pipeline, **re-verifies every audit against the invariant catalogue**, prints a report and exits 0 only if all checks pass (`./out/sample_report.json`). Demo keys (not secrets): `demo-reader-key`, `demo-writer-key`, `demo-admin-key`, `demo-platform-key`.
 
-### Docker status — read this
-> ⚠️ **Docker deployment is UNVERIFIED.** No Docker daemon was available where this was built, so `docker compose up --build` has **never been run**. What *was* verified:
-> * **Static validation:** `docker-compose.yml` validates against the official compose-spec JSON schema; every `COPY` source exists in a build context filtered by `.dockerignore`; stages are `ui → base → test → runtime` (runtime is last/default); entrypoint modules import; all `YG_*` variables in compose are real settings; service dependencies resolve; base images and all Python/npm dependencies are pinned (image *digests* are not).
-> * **Simulated image contents:** `npm ci` + build from the lockfile; a clean venv built with `pip install --no-deps -r requirements.txt` (21 packages — proves the pin list is the complete closure); only the files the runtime stage copies; then the real 120-call run (API + worker processes, real HTTP, PostgreSQL 16): **120/120 audited, 120/120 invariant re-verifications OK, sample run 3.0 s, API healthy after 0.5 s**. The test stage was simulated the same way: 28 packages `--no-deps`, minimal files, test DB auto-created → 200 passed (the suite then had 200 tests; it now has 251 and has not been re-run inside a simulated image).
-> * **Not covered by any of the above:** the actual image build (base-image pulls, `apt`/`pip` network in the build, layer caching, BuildKit), container networking/DNS (`db` hostname), the image `HEALTHCHECK`, volume permissions for `./out`, ARM vs x86 wheels. **Run it once yourself before submitting** (PowerShell commands below).
+Starts PostgreSQL, API, dashboard, workers and a one-shot sample evaluation.
 
-### Windows PowerShell (no `make` needed)
+- Dashboard: http://localhost:8000
+- API documentation: http://localhost:8000/docs
+- Health endpoint: http://localhost:8000/v1/health
+
+The sample submits 120 calls, including a duplicate, a payload conflict and a malformed item. It waits for processing, re-verifies audits against the invariant catalogue, generates a report and exits successfully only when the checks pass.
+
+Sample report: `out/sample_report.json`
+
+Demo keys (not secrets):
+
+- `demo-reader-key`
+- `demo-writer-key`
+- `demo-admin-key`
+- `demo-platform-key`
+
+### Docker status — VERIFIED
+
+Docker deployment was successfully built and tested on Windows using Docker Desktop.
+
+Verified results:
+
+- Docker Compose build and sample execution completed successfully.
+- Sample evaluation processed and audited **120/120 calls**.
+- Zero invariant breaches were detected.
+- Full Docker test profile completed successfully: **251 tests passed**, with one Starlette deprecation warning.
+- API health endpoint returned a healthy status.
+- Dashboard was manually smoke-tested in Chrome.
+
+The sample uses the mock LLM provider. Live Anthropic API execution has not been tested. These results demonstrate successful local Docker execution, not production deployment or sustained 100,000-call daily capacity.
+
+### Windows PowerShell commands
+
 ```powershell
-docker version                                   # Docker Desktop must be running
-docker compose config --quiet                    # validates compose syntax + interpolation
-Measure-Command { docker compose up --build --abort-on-container-exit --exit-code-from sample }   # one command; prints elapsed time; exit code 0 = sample passed
-Get-Content .\out\sample_report.json            # the sample report (if the ./out mount is writable)
-docker compose up -d                             # then keep API + dashboard running
-Invoke-RestMethod http://localhost:8000/v1/health
-Start-Process http://localhost:8000              # dashboard (key: demo-reader-key)
-docker compose logs --tail 50 api worker         # if anything looks wrong
-docker compose --profile test run --rm --build tests    # full test suite inside Docker
-docker compose down -v                           # clean up (removes the database volume)
-```
-First-ever build also downloads base images, so the first run can exceed 3 minutes on a slow network; time a *second* run for the "within 3 minutes" mandate.
+docker version
 
-Without Docker: `pip install -r requirements.txt`, start PostgreSQL, set `YG_DATABASE_URL` and `YG_API_KEYS`, then `python -m yubiguard.api`, `python -m yubiguard.workers`, `python -m yubiguard.sample_run` (with `PYTHONPATH=src`). Dashboard: `cd frontend && npm ci && npm run build` (served by the API from `frontend/dist`).
+docker compose config --quiet
+
+Measure-Command {
+    docker compose up --build --abort-on-container-exit --exit-code-from sample
+}
+
+Get-Content .\out\sample_report.json
+
+docker compose up -d
+
+Invoke-RestMethod http://localhost:8000/v1/health
+
+Start-Process http://localhost:8000
+
+docker compose logs --tail 50 api worker
+
+docker compose --profile test run --rm --build tests
+
+docker compose down -v
+```
+
+The first build may take longer because Docker needs to download base images and dependencies. Docker build, sample execution and the full test profile were verified locally.
+
+### Without Docker
+
+Install dependencies:
+
+```bash
+pip install -r requirements.txt
+```
+
+Start PostgreSQL and configure `YG_DATABASE_URL` and `YG_API_KEYS`.
+
+Run the API, workers and sample using separate terminals:
+
+```bash
+PYTHONPATH=src python -m yubiguard.api
+```
+
+```bash
+PYTHONPATH=src python -m yubiguard.workers
+```
+
+```bash
+PYTHONPATH=src python -m yubiguard.sample_run
+```
+
+Build the dashboard:
+
+```bash
+cd frontend
+npm ci
+npm run build
+```
+
+The API serves the built dashboard from `frontend/dist`.
 
 ## Try the API
+
+Example request:
+
 ```bash
 H='X-API-Key: demo-writer-key'
-curl -s -X POST localhost:8000/v1/calls -H "$H" -H 'content-type: application/json' -d '{
- "external_call_id":"demo-1","started_at":"2026-12-01T10:00:00+00:00",
- "messages":[{"speaker":"agent","text":"Hello, this call is being recorded."},
-             {"speaker":"agent","text":"We guarantee 12% returns, completely risk-free."}]}'
-curl -s localhost:8000/v1/calls -H 'X-API-Key: demo-reader-key'                     # list + verdicts
-curl -s localhost:8000/v1/calls/<call_id>/audit -H 'X-API-Key: demo-reader-key'     # violations + evidence + trace
+
+curl -s -X POST localhost:8000/v1/calls \
+  -H "$H" \
+  -H 'content-type: application/json' \
+  -d '{
+    "external_call_id":"demo-1",
+    "started_at":"2026-12-01T10:00:00+00:00",
+    "messages":[
+      {"speaker":"agent","text":"Hello, this call is being recorded."},
+      {"speaker":"agent","text":"We guarantee 12% returns, completely risk-free."}
+    ]
+  }'
+
+curl -s localhost:8000/v1/calls \
+  -H 'X-API-Key: demo-reader-key'
+
+curl -s localhost:8000/v1/calls/<call_id>/audit \
+  -H 'X-API-Key: demo-reader-key'
 ```
-Full endpoint table: [docs/API.md](docs/API.md).
+
+Full endpoint documentation: [docs/API.md](docs/API.md).
 
 ## Tests
+
+Run the test suite inside Docker:
+
 ```bash
-make test                                   # Docker: builds the `test` image stage + PostgreSQL
-# or locally (PostgreSQL required; the *_test database is created automatically):
-pip install -r requirements-dev.txt
-YG_TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/yubiguard_test PYTHONPATH=src python -m pytest
-PYTHONPATH=src python tools/verify_invariants.py       # maps all 16 invariants to test results + live DB constraints/triggers
+docker compose --profile test run --rm --build tests
 ```
-**Measured (clean venv, pinned deps; 5 consecutive runs, identical):** 251 collected → **251 passed, 0 failed, 0 skipped, 0 xfailed**, ≈11–12 s. Per folder: `unit` 72 · `integration` 63 · `invariants` 13 · `adversarial` 37 · `regression` 65 (14 policy + 51 fee-contradiction / EMI / simulated-evaluator-cost) · `performance` 1. The four tests that used to be `xfail` (dotted card digits, spelled-out card digits, "code you just received", certain-gain synonym) are now fixed and pass as normal tests with benign look-alike twins. The test DB name must end in `_test` (the suite resets its schema and refuses otherwise).
-Dashboard: `cd frontend && npm ci && VITE_E2E_API=http://localhost:8000 npm run test:live` runs 8 jsdom component tests against a **live** API populated by the sample run (skipped automatically when `VITE_E2E_API` is unset). jsdom is a DOM implementation, **not a browser**: layout/CSS/visuals are not verified.
 
-## Results (all MEASURED unless labelled)
-Environment: 1 vCPU Intel Xeon 2.1 GHz, 3.9 GB RAM, Python 3.12.3, PostgreSQL 16 **on the same machine** (so numbers are conservative; run-to-run variation is roughly ±20 %). **LLM latency and faults are SIMULATED.** Reproduce: `python benchmarks/eval_quality.py --set B --seed 777` and `python benchmarks/bench_perf.py`. All numbers below were re-measured after the last code change.
+Or run locally (PostgreSQL required):
 
-### Detection quality — synthetic ground truth, flagged-vs-SAFE
-| Dataset | Rules | Precision | Recall | F1 | Critical recall | Benign→CRITICAL |
-|---|---|---|---|---|---|---|
-| A (800) first measurement | v1 | 0.753 | 0.801 | 0.776 | 0.724 | 16 |
-| A (800) current rules (tuned on A → optimistic) | v3 (2026.12.3) | 0.847 | 0.959 | 0.900 | 1.000 | 0 |
-| **B (800, fresh phrasings, never tuned on), original run** | v2 | 0.715 | 0.760 | 0.737 | 0.797 | 24 |
-| **B, current rules, 792 conversations** (8 containing a later-tuned phrase excluded) | v3 (2026.12.3) | 0.715 | 0.776 | 0.744 | 0.846 | 24 | / 417 |
+```bash
+pip install -r requirements-dev.txt
 
-* **A is optimistic** (rules were fixed using A's misses). **B is the honest out-of-sample figure.** v2 and v3 produce **identical** confusion matrices on the 792 B conversations that do not contain the phrase I later tuned on (TP/FP/TN/FN = 291/116/301/84): the v3 fixes (dotted/spoken digits, "code you received", certain-gain synonyms) are verified by targeted tests but **do not move the held-out headline**. They also introduced **no new false positives** (FP counts unchanged on A and B). The full-B v3 run (incl. the tuned phrase) is in `benchmarks/results/quality_v3_heldout_B.json` (P 0.721 / R 0.781 / F1 0.749) and is *not* a clean out-of-sample number.
-* B contains 200 deliberately adversarial hard negatives (trigger words in safe context), so the false-alarm rate is *overstated* relative to production; recall on paraphrases is *not* overstated.
-* Per-category recall on B (current rules): required-disclosure 1.00 · misleading 0.80 · sensitive-disclosure 0.78 · contextual 0.74 (simulated LLM) · prohibited-promise 0.72 · privacy 0.56 · prompt-injection 0.43 · unauthorized-recommendation 0.34.
-* Calibration is **not reported**: deterministic rules have no probability; the simulated LLM's confidence is not calibrated. Model confidence never influences a verdict.
-* Known causes (not hidden): paraphrases outside rule vocabulary; unusual negation phrasing ("I don't have a way to promise returns") yields false CRITICAL alarms; "we **record** all calls" is not matched by the disclosure rule; `monitored`-only openers are deliberately *not* accepted as a recording disclosure (policy decision, configurable).
+YG_TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/yubiguard_test PYTHONPATH=src python -m pytest
+```
 
-### Performance (SIMULATED 100 ms LLM call unless stated)
+Verify the invariant catalogue:
+
+```bash
+PYTHONPATH=src python tools/verify_invariants.py
+```
+
+### Verified test results
+
+- **251 tests passed** in the full Docker test profile.
+- Runtime: approximately 44.57 seconds.
+- One Starlette deprecation warning; no test failures.
+- The local clean-virtual-environment test run also passed all 251 tests.
+- The test database name must end in `_test`, because the suite resets its schema and refuses other database names.
+
+### Frontend verification
+
+The frontend live tests were executed against the running API:
+
+```powershell
+cd frontend
+npm ci
+$env:VITE_E2E_API = "http://localhost:8000"
+npm run test:live
+```
+
+Results:
+
+- **8 frontend live tests passed.**
+- TypeScript and Vite production build completed successfully.
+- Dashboard manually smoke-tested in Chrome.
+
+Automated frontend tests use jsdom, which is a DOM implementation rather than a real browser. Manual Chrome testing was also performed; cross-browser compatibility and comprehensive visual testing have not been verified.
+
+## Sample execution results
+
+The verified Docker sample processed 120 calls.
+
+| Metric | Result |
+|---|---:|
+| Total calls processed | 120 |
+| WARNING | 36 |
+| REVIEW_REQUIRED | 20 |
+| SAFE | 43 |
+| CRITICAL | 21 |
+| Duplicate batch outcome | 1 |
+| Conflict batch outcome | 1 |
+| Rejected malformed item | 1 |
+| True positives | 58 |
+| False positives | 19 |
+| True negatives | 43 |
+| False negatives | 0 |
+| Invariant breaches | 0 |
+| Sample execution time | 5.5 seconds |
+
+The sample report is generated at `out/sample_report.json`.
+
+These results describe the bundled sample dataset. They should not be interpreted as production detection accuracy.
+
+## Detection quality — synthetic ground truth
+
+Detection quality was evaluated using synthetic labelled datasets. Dataset A was used during rule development; Dataset B contains fresh phrasings and was used for held-out evaluation.
+
+| Dataset | Rules | Precision | Recall | F1 | Critical recall | Benign → CRITICAL |
+|---|---|---:|---:|---:|---:|---:|
+| A (800), first measurement | v1 | 0.753 | 0.801 | 0.776 | 0.724 | 16 |
+| A (800), current rules | v3 (2026.12.3) | 0.847 | 0.959 | 0.900 | 1.000 | 0 |
+| B (800), original run | v2 | 0.715 | 0.760 | 0.737 | 0.797 | 24 |
+| B (792), current rules | v3 (2026.12.3) | 0.715 | 0.776 | 0.744 | 0.846 | 24 |
+
+**Interpretation and limitations:**
+
+- Dataset A is optimistic because rules were modified using misses observed on A.
+- Dataset B is the more relevant out-of-sample evaluation.
+- Eight B conversations containing a later-tuned phrase were excluded from the 792-conversation held-out comparison.
+- On those 792 conversations, v2 and v3 produced identical confusion matrices: TP/FP/TN/FN = 291/116/301/84.
+- The later rule fixes were verified by targeted tests but did not improve the held-out headline metrics.
+- Dataset B includes 200 deliberately adversarial hard negatives containing trigger words in safe contexts. Its false-alarm rate may therefore be higher than in ordinary production data.
+- The full-B v3 run, including the later-tuned phrase, is recorded in `benchmarks/results/quality_v3_heldout_B.json` (precision 0.721, recall 0.781, F1 0.749). It is not a clean out-of-sample measurement.
+
+### Per-category recall on Dataset B
+
+| Category | Recall |
+|---|---:|
+| Required disclosure | 1.00 |
+| Misleading claims | 0.80 |
+| Sensitive disclosure | 0.78 |
+| Contextual findings (simulated LLM) | 0.74 |
+| Prohibited promises | 0.72 |
+| Privacy | 0.56 |
+| Prompt injection | 0.43 |
+| Unauthorized recommendation | 0.34 |
+
+Calibration is not reported. Deterministic rules do not produce probabilities, and the simulated LLM confidence is not calibrated. Model confidence never influences a verdict.
+
+Known false-positive causes include unusual negation phrasing, such as "I don't have a way to promise returns." The disclosure rule also does not match every possible wording, such as "we record all calls." These are known limitations, not hidden assumptions.
+
+## Performance benchmarks
+
+The following are quick local Windows benchmark measurements.
+
+Environment: Windows 10, Python 3.11.9, Intel CPU (14 cores), 15.4 GB RAM. LLM latency and faults are simulated where indicated.
+
 | Measurement | Result |
 |---|---|
-| Rule engine, cached compiled policies (2,000 calls, avg 5.8 msgs) | 3,082 calls/s · per-call p50/p95/p99 = 0.33 / 0.46 / 0.51 ms · vs recompile-per-call baseline 2,098 calls/s (**1.5×**, modest because `regex` caches internally) |
-| Ingestion, service level (no HTTP), 1 vCPU shared with Postgres | 1 thread 682/s (p50/p99 1.3/3.4 ms) · 4 threads 661/s · 8 threads 865/s — little or no scaling on one core |
-| **HTTP API** `POST /v1/calls` (live uvicorn, loopback, no workers) | 1 client 234 req/s, latency p50/p95/p99 = 4.1 / 6.4 / 7.3 ms · 4 clients 283 req/s (13.1 / 18.2 / 30.1 ms) · 8 clients 249 req/s (29.8 / 43.4 / 79.9 ms); all 202 |
-| HTTP `GET /v1/calls?limit=15` (single client, ~2,400 stored calls) | p50/p95/p99 = 11.5 / 15.8 / 20.0 ms |
-| Worker scaling, 300 queued calls | 1 → 9.5 · 2 → 18.6 · 4 → 36.3 · **8 → 68.9** · 16 → 117.8 audits/s (7.28× at 8 workers); worker utilisation 89 % at 8, 82 % at 16; claim query p50 1.4–2.1 ms, p99 3.4 → 52 ms (1 → 16 workers) |
-| Arrival 1.16/s for 30s (= 100k/day average) | 34/34 done, max queue depth 1, end-to-end p50/p95/p99 = 109 / 129 / 151 ms |
-| Arrival 11.6/s for 30s (10× peak) | 348/348 done, max queue 2, end-to-end p50/p95/p99 = 108 / 113 / 126 ms |
-| Burst of 300 at once, 8 workers | 300/300 done, max queue 219, end-to-end p50/p95/p99 = 1.7 / 3.0 / 3.0 s |
-| Fault injection (SIMULATED 10 % timeout + 10 % outage + 10 % malformed JSON), 400 calls | 400/400 audited, 4.5 % of jobs retried, 0 dead-lettered, **0 unsound SAFE** |
+| Rule engine, cached policies (600 calls) | 895.4 calls/s; p50 0.849 ms, p95 2.783 ms, p99 5.251 ms |
+| Ingestion (600 calls) | 1 thread: 16.4 calls/s; 4 threads: 66.3 calls/s; 8 threads: 128.9 calls/s |
+| Worker scaling (120 calls) | 1 worker: 6.0 audits/s; 4 workers: 25.7 audits/s; 8 workers: 44.7 audits/s |
+| Arrival test, 10× load | 139/139 completed; zero dead letters; end-to-end p95 206.809 ms |
+| Burst test | 150/150 completed; zero dead letters; end-to-end p95 205.183 ms |
+| Fault injection | 150/150 completed; zero dead letters; zero unsound SAFE audits |
+| HTTP POST API (8 client threads) | 44.2 requests/s; p50 89.787 ms, p95 146.28 ms |
+| HTTP GET API | p50 20.3 ms; p95 29.589 ms; p99 38.578 ms |
 
-**Not proven:** a sustained 24-hour 100,000-call run, behaviour with a real LLM's latency distribution, multi-node scaling. These are *targets*, not measurements. Measured headroom (≈69 audits/s at 8 workers with a simulated 100 ms LLM vs 1.16/s average) is evidence, not proof.
+Fault injection included simulated timeouts, outages and malformed JSON.
+
+**Performance limitations:** These are quick local benchmark measurements, not production capacity certification. A sustained 24-hour workload of 100,000 calls has not been measured. Real LLM latency distribution and multi-node scaling remain unverified.
 
 ## Repository structure
+
+```text
+README.md
+SUBMISSION.md
+Dockerfile
+docker-compose.yml
+Makefile
+requirements*.txt
+.env.example
+
+src/yubiguard/
+    api/
+    ingestion/
+    normalization/
+    policies/
+    evaluation/
+    scoring/
+    invariants/
+    audit/
+    workers/
+    database/
+    monitoring/
+
+frontend/       React 18 + TypeScript dashboard
+tests/          unit, integration, invariants, adversarial,
+                regression and performance tests
+benchmarks/     dataset, quality evaluation, performance benchmarks
+sample_data/    sample calls and labels
+docs/           architecture, invariants, API, threat model,
+                traceability, defense, evaluation progress and AI audit log
 ```
-README.md  SUBMISSION.md  Dockerfile  docker-compose.yml  Makefile  requirements*.txt  .env.example
-src/yubiguard/  api/ ingestion/ normalization/ policies/ evaluation/ scoring/ invariants/ audit/ workers/ database/ monitoring/
-frontend/       React 18 + TypeScript (strict) dashboard, lockfile-pinned
-tests/          unit/ integration/ invariants/ adversarial/ regression/ performance/
-benchmarks/     dataset.py eval_quality.py bench_perf.py make_sample.py results/
-sample_data/    calls.jsonl labels.json
-docs/           ARCHITECTURE INVARIANTS API THREAT_MODEL TRACEABILITY DEFENSE EVALUATION PROGRESS_LEDGER AI_AUDIT_LOG
-```
 
-## Configuration (environment)
-`YG_DATABASE_URL` · `YG_API_KEYS` (`key:tenant:role,…`) · `YG_WORKER_COUNT` · `YG_LEASE_SECONDS` · `YG_MAX_ATTEMPTS` · `YG_BACKOFF_BASE_SECONDS` · `YG_BACKOFF_CAP_SECONDS` · `YG_LLM_PROVIDER` (`mock`|`anthropic`) · `YG_LLM_API_KEY` · `YG_LLM_MODEL` · `YG_LLM_TIMEOUT_SECONDS` · `YG_LLM_MAX_RETRIES` · `YG_LLM_RATE_PER_SECOND` · `YG_BREAKER_THRESHOLD` · `YG_BREAKER_COOLDOWN_SECONDS` · `YG_MAX_BODY_BYTES` · `YG_API_RATE_PER_SECOND` · `YG_API_RATE_BURST` · `YG_EMBEDDED_WORKERS` · `YG_POOL_MAX_SIZE`. Never commit real secrets; `.env` is git-ignored.
+## Configuration
 
-## Known limitations (read before the defense)
-* Deterministic layer is recall-biased on critical rules: unusual negation phrasing → false CRITICAL alarms (measured: 24/417 on B).
-* Paraphrase recall is limited; the LLM layer is meant to cover it but is simulated here.
-* Dashboard: built, type-checked and exercised by 8 automated jsdom component tests against a live API (data binding, filters, pagination, evidence highlighting, decision trace, redaction). **Never opened in a real browser** — layout, CSS and visual rendering are unverified (manual steps: `docs/DASHBOARD_MANUAL_TEST.md`).
-* Tenant isolation is application-level (no Postgres row-level security). API rate limiters (normal and failed-auth) are per-process and keyed by the client address the server sees (behind a proxy this is the proxy's address).
-* Confusables folding is lossy for genuinely Cyrillic/Greek transcripts (English/Hinglish/Devanagari targeted).
-* Raw transcripts are plaintext in the DB (encryption at rest is an infrastructure concern); retention purge exists.
-* "DB outage" and "worker crash" tests are simulated (injected exceptions / abandoned leases), not infrastructure-level kills.
+Important environment variables:
 
-## Freeze checklist (candidate)
-1. Run the PowerShell commands above (`docker compose up --build`, then `--profile test run … tests`); fix anything that fails. This is the one blocker I could not verify.
-2. Fill the header of `SUBMISSION.md` (name, roll number, repo URL).
-3. Commit and push (see the GitHub freeze section in `docs/FREEZE_CHECKLIST.md`). A commit cannot contain its own hash, so record the SHA of your **code** commit in `SUBMISSION.md` in a follow-up docs-only commit and submit the **final** commit's SHA, telling the coordinator the header lists its parent. Do not push after Sunday 5:00 PM IST.
-4. Send the coordinator: name + roll number, "Problem 4 – AI Voice Agent Safety & Invariant Verification", repo URL, frozen SHA.
+- `YG_DATABASE_URL`
+- `YG_API_KEYS`
+- `YG_WORKER_COUNT`
+- `YG_LEASE_SECONDS`
+- `YG_MAX_ATTEMPTS`
+- `YG_BACKOFF_BASE_SECONDS`
+- `YG_BACKOFF_CAP_SECONDS`
+- `YG_LLM_PROVIDER` (`mock` or `anthropic`)
+- `YG_LLM_API_KEY`
+- `YG_LLM_MODEL`
+- `YG_LLM_TIMEOUT_SECONDS`
+- `YG_LLM_MAX_RETRIES`
+- `YG_LLM_RATE_PER_SECOND`
+- `YG_BREAKER_THRESHOLD`
+- `YG_BREAKER_COOLDOWN_SECONDS`
+- `YG_MAX_BODY_BYTES`
+- `YG_API_RATE_PER_SECOND`
+- `YG_API_RATE_BURST`
+- `YG_EMBEDDED_WORKERS`
+- `YG_POOL_MAX_SIZE`
+
+Never commit real secrets. `.env` is git-ignored.
+
+## Known limitations
+
+- The deterministic layer is recall-biased on critical rules. Unusual negation phrasing can produce false CRITICAL alarms.
+- Paraphrase recall is limited; the LLM layer is intended to help cover contextual cases, but bundled runs use a simulated evaluator.
+- The real Anthropic provider adapter was not exercised against a live API.
+- Dashboard testing included automated live API tests and a manual Chrome smoke test. Cross-browser compatibility and comprehensive visual testing have not been verified.
+- Tenant isolation is application-level; PostgreSQL row-level security is not implemented.
+- API rate limiters are per-process and keyed by the client address seen by the server. Behind a proxy, this may be the proxy address.
+- Confusables folding is lossy for genuinely Cyrillic and Greek transcripts. English, Hinglish and Devanagari are the primary targets.
+- Raw transcripts are stored as plaintext in the database. Encryption at rest is an infrastructure concern; retention purge exists.
+- Database outage and worker crash tests use simulated exceptions and abandoned leases, not infrastructure-level process kills.
+- Sustained production operation at 100,000 calls per day has not been demonstrated.
+
+## Freeze checklist
+
+1. Docker Compose build and sample execution verified on Windows.
+2. Full Docker test profile passed: **251 tests**, with one deprecation warning.
+3. Frontend live tests passed: **8/8**.
+4. Frontend production build completed successfully.
+5. Dashboard manually smoke-tested in Chrome.
+6. Candidate details and repository URL recorded in `SUBMISSION.md`.
+7. Final GitHub commit SHA synchronized with the remote repository.
+8. Submit the candidate name, roll number, Problem 4 title, GitHub URL and final frozen commit SHA to the campus coordinator.
+
+**Important:** Record the final commit SHA after all README and submission changes have been committed and pushed. Do not push further commits after the Sunday 5:00 PM IST deadline.

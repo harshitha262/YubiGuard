@@ -1,40 +1,59 @@
-# Problem 4 Ã¢â‚¬â€œ AI Voice Agent Safety & Invariant Verification (YubiGuard)
-**Candidate Name:** Sinde Harshitha Bai
-**Institution & Roll Identifier:** VIT | 23BBS0124
-**GitHub Repository Link:** https://github.com/harshitha262/YubiGuard
-**Target Commit Hash:** 1eae5e4ccefd5cbad264e3a87b4be2b788536328
+# Problem 4 - AI Voice Agent Safety & Invariant Verification (YubiGuard)
+
+**Candidate Name:** Sinde Harshitha Bai  
+**Institution & Roll Identifier:** VIT Vellore | 23BBS0124  
+**GitHub Repository Link:** https://github.com/harshitha262/YubiGuard  
+**Original Implementation Commit:** 1eae5e4ccefd5cbad264e3a87b4be2b788536328
 
 ## 1. Problem Definition
-Continuously audit transcripts of autonomous voice agents (100,000 calls/day Ã¢â€°Ë† 1.16/s average) for policy and safety violations, with traceable evidence, and never report "safe" when evaluation is incomplete. Transcript auditing only; no live audio.
 
-## 2. Solution Approach with use case
-1. Client POSTs calls (single/batch); API validates, deduplicates (idempotent), returns 202.
-2. Workers run a deterministic policy engine plus an advisory LLM evaluator.
-3. A decision lattice yields SAFE, WARNING, REVIEW_REQUIRED, EVALUATION_FAILED or CRITICAL.
-4. A reviewer opens the dashboard: redacted transcript, highlighted evidence (span + hash), decision trace, attempt history; can re-evaluate under a new policy version.
+YubiGuard continuously audits autonomous voice-agent transcripts for policy violations and safety breaches at a target scale of 100,000 calls per day. Every finding must include traceable evidence. Failed, incomplete, or uncertain evaluations must never be classified as SAFE. The current implementation audits transcripts, not live audio or telephony.
 
-Trade-offs: hybrid over LLM-only (deterministic critical findings cannot be suppressed; LLM only raises); PostgreSQL queue over Kafka/Redis (transactional dedupe, ample capacity); adjacency-limited negation favours recall on critical rules at the cost of false alarms.
+## 2. Solution Approach with Use Case
+
+YubiGuard combines deterministic policy checks with an advisory LLM evaluator. Deterministic rules identify sensitive disclosures, prohibited promises, misleading claims, and other policy violations. The LLM handles contextual cases where meaning depends on conversation context.
+
+For example, when an agent makes an unauthorized financial recommendation, YubiGuard detects the relevant statement, records supporting evidence, assigns a risk classification, and exposes the result for human review.
 
 ## 3. User Interface Design
-React/TypeScript console: overview, call monitor/explorer (search, filters, pagination, live), audit detail (violations, evidence viewer, trace, history), policy versions (CI-gated creation), performance, health. Built, type-checked and covered by 8 jsdom tests against a live API; manually smoke-tested in Chrome.
+
+A React and TypeScript dashboard displays audited calls, risk classifications, policy violations, evidence, and audit status. Reviewers can inspect flagged conversations and distinguish SAFE, WARNING, REVIEW_REQUIRED, and CRITICAL outcomes.
 
 ## 4. System Architecture & Technical Approach
-Verdict order SAFE < WARNING < EVALUATION_FAILED < REVIEW_REQUIRED < CRITICAL; verdict = join(deterministic, LLM, transcript-quality). Policy enforcement BLOCK/ESCALATE/FLAG maps to CRITICAL/REVIEW/WARNING.
-Modular monolith: FastAPI + PostgreSQL + thread workers (`FOR UPDATE SKIP LOCKED`, leases, attempt fencing, backoff, dead letter). Policies are versioned data with embedded test cases (CI gate, ReDoS screen). Engine: `regex` with timeouts, overlapped matching, clause-scoped negation, Luhn/Verhoeff validators, spoken-digit handling. Normalizer: NFKC, invisible-character stripping, homoglyph folding. LLM: nonce-framed JSON, strict schema, quotes must exist in the cited message, timeout, retry, token bucket, circuit breaker.
+
+The system uses FastAPI, PostgreSQL, asynchronous workers, and a React dashboard. Calls enter through the API and are processed by the audit engine. Versioned policies and deterministic checks run before optional contextual LLM evaluation. Results and evidence are stored in PostgreSQL.
+
+The implementation includes Unicode normalization, sensitive-data detection, evidence validation, strict structured-output parsing, regex timeouts, retries, token-bucket rate limiting, and circuit-breaker handling. Workers use leases, backoff, dead-letter handling, and attempt fencing to protect against stale processing.
 
 ## 5. Invariants, Concurrency & Edge Conditions
-Sixteen invariants (docs/INVARIANTS.md): no downgrading of deterministic CRITICAL, no SAFE when incomplete or failed, evidence required and hash-verifiable, idempotent ingestion, exact policy version recorded, append-only audits, one final audit per revision, stale attempts fenced, tenant isolation, PII-free logs, legal job transitions, LLM never sole authority for CRITICAL. Enforced via DB constraints/triggers (8 of them), application logic and a pre-commit checker; `tools/verify_invariants.py` maps all 16 to test results and live DB objects.
-Tested: negation and Unicode evasion, ReDoS inputs, prompt injection, hallucinated evidence, malformed JSON, timeouts, outages, duplicate/concurrent submission, worker crash, zombie worker, poison job, retry storm, cross-tenant access, retention purge. Suite: 251 tests, 251 pass, 0 xfail, stable over 5 runs.
+
+The framework enforces 16 invariants through database constraints, triggers, application checks, and pre-commit validation. Important guarantees include:
+- Invalid or incomplete evaluations cannot become SAFE.
+- Audit evidence must be traceable to the transcript.
+- Duplicate and conflicting submissions are handled safely.
+- Stale workers cannot commit results after losing job ownership.
+- Malformed LLM output, timeouts, and provider failures are handled without silently accepting unsafe results.
 
 ## 6. Empirical Benchmarks & Performance Metrics
-Environment: 1 vCPU Xeon 2.1 GHz, 3.9 GB, Python 3.12, PostgreSQL 16 on the same host. LLM latency/faults **simulated**; evaluator is a mock.
-Quality, fresh held-out synthetic set (792 calls, 200 adversarial hard negatives): precision 0.715, recall 0.776, F1 0.744, critical recall 0.846, 24/417 benign marked CRITICAL. Tuned-on set F1 was 0.90, which is optimistic.
-Performance (quick local Windows benchmarks): rule engine 895.4 calls/s (p99 5.251 ms); ingestion 128.9 calls/s with 8 threads; HTTP POST 44.2 req/s with 8 client threads on a shared 1-vCPU benchmark setup; worker throughput 6.0, 25.7 and 44.7 audits/s with 1, 4 and 8 workers. At 10x arrival, 139/139 calls completed; a 150-call burst completed 150/150; simulated fault testing completed 150/150 with zero unsound SAFE audits. Docker sample: 120/120 audited with zero invariant breaches. Full Docker test profile: 251 tests passed. These are quick local measurements, not production capacity certification. Sustained 100k/day operation is a target, not measured. Live Anthropic API testing remains unverified.
+
+The Docker sample processed 120 calls and reported 36 WARNING, 20 REVIEW_REQUIRED, 43 SAFE, and 21 CRITICAL outcomes. It also exercised duplicate, conflict, and malformed-input cases. The run reported zero invariant breaches.
+
+The full Docker test profile passed 251 tests. Frontend tests passed 8/8, and the production frontend build succeeded.
+
+On a local Windows development environment, the audit engine processed 600 calls at approximately 895 calls/second, with p95 latency of 2.783 ms. Worker throughput increased from 6.0 audits/second with one worker to 44.7 with eight workers.
+
+On held-out Dataset B, the reported precision was 0.715, recall 0.776, and F1 score 0.744. These results indicate that contextual and adversarial categories still need improvement.
+
+All performance figures are local development measurements, not production capacity guarantees.
 
 ## 7. Trade-Off Analysis & Scalability Limits
-Recall-biased negation; deterministic recall limited to rule vocabulary; application-level tenant isolation; per-process rate limiter.
-At 10Ãƒâ€” (Ã¢â€°Ë†11.6/s average, Ã¢â€°Ë†116/s peak): the LLM (cost, rate limits, seconds-long latency) binds first; then PostgreSQL claim contention (claim p99 grows with worker count) and unbounded `audit_events`. Remediation: partition audit tables by month, batch claims, read replica for reporting, autoscale workers, cheaper first-pass model with escalation, move the queue to Redis Streams/Kafka only above ~60% DB CPU.
+
+Deterministic checks provide predictable and explainable results, while LLM evaluation improves contextual coverage at additional latency and cost. The system uses asynchronous workers and retries to improve throughput and resilience.
+
+Current limitations include transcript-only auditing, untested live Anthropic API integration, application-level tenant isolation, per-process API rate limiting, and no sustained 100,000-call production benchmark. Some adversarial categories, particularly prompt injection and unauthorized recommendations, require further improvement.
 
 ## 8. AI Assistance Audit Log
-Claude (Anthropic) assisted with primary pair-programming and development. ChatGPT (OpenAI) assisted with Windows compatibility, benchmark execution, Docker/frontend verification, and submission preparation. All AI-generated suggestions were reviewed and tested. Full AI assistance log: docs/AI_AUDIT_LOG.md.
-Flawed output: the negation guard used non-overlapping `finditer`, so "I can't promise much, but we guarantee 12% returns" matched from "promiseÃ¢â‚¬Â¦returns", was suppressed, and hid the genuine violation (false negative on a CRITICAL rule). Diagnosed when the policy's own embedded positive test failed; fixed with `overlapped=True`; guarded by a regression test. Later review found more: redaction leaked dotted/spelled-out card numbers, and a stale worker could commit an audit before checking it still owned the job; both fixed with tests.
+
+**Tools used:** Claude (Anthropic) for primary development and pair programming; ChatGPT (OpenAI) for debugging, Windows compatibility, Docker and frontend verification, benchmark execution, and submission preparation.
+
+**Flawed AI suggestion and correction:** A suggested non-overlapping text search using `finditer` missed overlapping policy phrases in the negation guard. A positive regression test exposed the issue. The implementation was corrected using overlapping matching and a regression test to prevent recurrence.
