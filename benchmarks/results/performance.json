@@ -1,0 +1,357 @@
+{
+  "environment": {
+    "python": "3.11.9",
+    "platform": "Windows-10-10.0.26300-SP0",
+    "cpu_model": "Intel64 Family 6 Model 170 Stepping 4, GenuineIntel",
+    "cpu_count": 14,
+    "psycopg": "3.3.9",
+    "ram_gb": 15.4
+  },
+  "labels": "measured on this machine; LLM latency and injected faults are SIMULATED (mock provider); Postgres and Python share the same CPU",
+  "engine": {
+    "calls": 600,
+    "avg_messages_per_call": 5.9,
+    "optimized_cached_compiled_engine": {
+      "calls_per_s": 895.4,
+      "latency_ms": {
+        "n": 600,
+        "p50": 0.849,
+        "p95": 2.783,
+        "p99": 5.251,
+        "max": 8.515
+      }
+    },
+    "baseline_recompile_per_call": {
+      "calls": 120,
+      "calls_per_s": 357.1,
+      "latency_ms": {
+        "n": 120,
+        "p50": 2.339,
+        "p95": 5.03,
+        "p99": 11.693,
+        "max": 15.82
+      }
+    },
+    "speedup_x": 2.5,
+    "peak_rss_mb": null,
+    "bench_runtime_s": 1.3
+  },
+  "ingest": {
+    "threads_1": {
+      "calls": 600,
+      "calls_per_s": 16.4,
+      "submit_latency_ms": {
+        "n": 600,
+        "p50": 60.221,
+        "p95": 70.619,
+        "p99": 82.771,
+        "max": 91.652
+      }
+    },
+    "threads_4": {
+      "calls": 600,
+      "calls_per_s": 66.3,
+      "submit_latency_ms": {
+        "n": 600,
+        "p50": 58.911,
+        "p95": 71.639,
+        "p99": 77.461,
+        "max": 110.578
+      }
+    },
+    "threads_8": {
+      "calls": 600,
+      "calls_per_s": 128.9,
+      "submit_latency_ms": {
+        "n": 600,
+        "p50": 58.104,
+        "p95": 82.826,
+        "p99": 120.842,
+        "max": 156.196
+      }
+    },
+    "bench_runtime_s": 51.8
+  },
+  "scaling": {
+    "simulated_llm_latency_ms": 100.0,
+    "calls_per_run": 120,
+    "workers_1": {
+      "completed": 120,
+      "wall_s": 19.94,
+      "audits_per_s": 6.0,
+      "speedup_vs_1_worker_x": 1.0,
+      "worker_utilization_pct": 66.1,
+      "queue_wait_ms": {
+        "n": 120,
+        "p50": 13696.308,
+        "p95": 19138.722,
+        "p99": 19771.937,
+        "max": 19855.437
+      },
+      "processing_ms": {
+        "n": 120,
+        "p50": 108.576,
+        "p95": 115.3,
+        "p99": 122.983,
+        "max": 164.909
+      },
+      "end_to_end_ms": {
+        "n": 120,
+        "p50": 13816.503,
+        "p95": 19257.363,
+        "p99": 19887.502,
+        "max": 19972.477
+      },
+      "claim_query_ms": {
+        "n": 121,
+        "p50": 10.744,
+        "p95": 16.662,
+        "p99": 29.399,
+        "max": 68.536
+      },
+      "python_cpu_s": 1.61,
+      "peak_rss_mb": null
+    },
+    "workers_4": {
+      "completed": 120,
+      "wall_s": 4.68,
+      "audits_per_s": 25.7,
+      "speedup_vs_1_worker_x": 4.26,
+      "worker_utilization_pct": 74.1,
+      "queue_wait_ms": {
+        "n": 120,
+        "p50": 6088.53,
+        "p95": 7210.78,
+        "p99": 7327.05,
+        "max": 7392.924
+      },
+      "processing_ms": {
+        "n": 120,
+        "p50": 113.861,
+        "p95": 127.086,
+        "p99": 152.637,
+        "max": 157.347
+      },
+      "end_to_end_ms": {
+        "n": 120,
+        "p50": 6208.719,
+        "p95": 7337.172,
+        "p99": 7487.393,
+        "max": 7562.2
+      },
+      "claim_query_ms": {
+        "n": 143,
+        "p50": 11.179,
+        "p95": 25.382,
+        "p99": 29.108,
+        "max": 34.588
+      },
+      "python_cpu_s": 1.36,
+      "peak_rss_mb": null
+    },
+    "workers_8": {
+      "completed": 120,
+      "wall_s": 2.69,
+      "audits_per_s": 44.7,
+      "speedup_vs_1_worker_x": 7.42,
+      "worker_utilization_pct": 75.8,
+      "queue_wait_ms": {
+        "n": 120,
+        "p50": 4853.799,
+        "p95": 6800.98,
+        "p99": 7010.666,
+        "max": 7074.372
+      },
+      "processing_ms": {
+        "n": 120,
+        "p50": 126.519,
+        "p95": 206.934,
+        "p99": 257.526,
+        "max": 261.333
+      },
+      "end_to_end_ms": {
+        "n": 120,
+        "p50": 4990.079,
+        "p95": 7018.645,
+        "p99": 7299.629,
+        "max": 7359.542
+      },
+      "claim_query_ms": {
+        "n": 150,
+        "p50": 12.681,
+        "p95": 26.614,
+        "p99": 40.903,
+        "max": 42.884
+      },
+      "python_cpu_s": 1.66,
+      "peak_rss_mb": null
+    },
+    "bench_runtime_s": 50.5
+  },
+  "arrival": {
+    "avg_rate_calls_per_s": 1.157,
+    "normal_1x": {
+      "arrival": "1.16/s for 12s",
+      "calls": 13,
+      "completed": 13,
+      "dead_letter": 0,
+      "failure_rate": 0.0,
+      "submission_phase_s": 10.42,
+      "total_wall_s": 10.58,
+      "max_queue_depth": 1,
+      "workers": 8,
+      "simulated_llm_latency_ms": 100.0,
+      "queue_wait_ms": {
+        "n": 13,
+        "p50": 81.819,
+        "p95": 100.442,
+        "p99": 111.212,
+        "max": 111.212
+      },
+      "end_to_end_ms": {
+        "n": 13,
+        "p50": 216.334,
+        "p95": 236.647,
+        "p99": 300.171,
+        "max": 300.171
+      },
+      "peak_rss_mb": null
+    },
+    "peak_10x": {
+      "arrival": "11.6/s for 12s",
+      "calls": 139,
+      "completed": 139,
+      "dead_letter": 0,
+      "failure_rate": 0.0,
+      "submission_phase_s": 11.96,
+      "total_wall_s": 12.12,
+      "max_queue_depth": 3,
+      "workers": 8,
+      "simulated_llm_latency_ms": 100.0,
+      "queue_wait_ms": {
+        "n": 139,
+        "p50": 62.892,
+        "p95": 77.293,
+        "p99": 87.729,
+        "max": 88.359
+      },
+      "end_to_end_ms": {
+        "n": 139,
+        "p50": 184.159,
+        "p95": 206.809,
+        "p99": 226.856,
+        "max": 231.101
+      },
+      "peak_rss_mb": null
+    },
+    "burst_300": {
+      "arrival": "burst of 150 at t=0",
+      "calls": 150,
+      "completed": 150,
+      "dead_letter": 0,
+      "failure_rate": 0.0,
+      "submission_phase_s": 8.72,
+      "total_wall_s": 8.88,
+      "max_queue_depth": 3,
+      "workers": 8,
+      "simulated_llm_latency_ms": 100.0,
+      "queue_wait_ms": {
+        "n": 150,
+        "p50": 61.976,
+        "p95": 75.036,
+        "p99": 79.432,
+        "max": 79.579
+      },
+      "end_to_end_ms": {
+        "n": 150,
+        "p50": 185.816,
+        "p95": 205.183,
+        "p99": 210.283,
+        "max": 211.882
+      },
+      "peak_rss_mb": null
+    },
+    "bench_runtime_s": 33.2
+  },
+  "faults": {
+    "injected_faults": "SIMULATED: 10% timeout, 10% outage, 10% malformed JSON per provider call",
+    "calls": 150,
+    "completed_audits": 150,
+    "dead_letter": 0,
+    "wall_s": 2.17,
+    "attempts_total": 159,
+    "retry_rate_jobs_with_attempts_gt_1": 0.053,
+    "attempt_outcomes": {
+      "LLM_RETRY_SCHEDULED": 9,
+      "AUDITED": 150
+    },
+    "verdict_distribution": {
+      "WARNING": 39,
+      "REVIEW_REQUIRED": 20,
+      "CRITICAL": 31,
+      "SAFE": 60
+    },
+    "unsound_SAFE_audits": 0,
+    "end_to_end_ms": {
+      "n": 150,
+      "p50": 5848.805,
+      "p95": 9175.895,
+      "p99": 10459.611,
+      "max": 10747.246
+    },
+    "bench_runtime_s": 11.9
+  },
+  "api": {
+    "scope": "HTTP over loopback to a live uvicorn process; no workers; client+server+PostgreSQL share 1 vCPU",
+    "POST_/v1/calls_threads_1": {
+      "requests": 300,
+      "status_202": 300,
+      "other": 0,
+      "req_per_s": 12.0,
+      "latency_ms": {
+        "n": 300,
+        "p50": 73.689,
+        "p95": 85.25,
+        "p99": 91.55,
+        "max": 2152.709
+      }
+    },
+    "POST_/v1/calls_threads_4": {
+      "requests": 300,
+      "status_202": 300,
+      "other": 0,
+      "req_per_s": 33.9,
+      "latency_ms": {
+        "n": 300,
+        "p50": 75.55,
+        "p95": 97.998,
+        "p99": 2170.322,
+        "max": 2209.061
+      }
+    },
+    "POST_/v1/calls_threads_8": {
+      "requests": 300,
+      "status_202": 300,
+      "other": 0,
+      "req_per_s": 44.2,
+      "latency_ms": {
+        "n": 300,
+        "p50": 89.787,
+        "p95": 146.28,
+        "p99": 2207.5,
+        "max": 2242.569
+      }
+    },
+    "GET_/v1/calls_limit15_single_client": {
+      "requests": 200,
+      "latency_ms": {
+        "n": 200,
+        "p50": 20.3,
+        "p95": 29.589,
+        "p99": 38.578,
+        "max": 2102.013
+      }
+    },
+    "bench_runtime_s": 51.7
+  }
+}

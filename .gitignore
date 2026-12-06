@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.env
+out/
+frontend/node_modules/
+frontend/dist/
+.pytest_cache/
+.hypothesis/
+
+*.backup

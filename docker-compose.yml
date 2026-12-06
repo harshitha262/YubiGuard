@@ -1,0 +1,65 @@
+# One command:  docker compose up --build
+# Starts Postgres, the API (+dashboard), scalable workers, and a one-shot sample evaluation that prints a report.
+x-env: &env
+  YG_DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:-postgres}@db:5432/yubiguard
+  # DEMO keys only (key:tenant:role). Replace for any real deployment.
+  YG_API_KEYS: "demo-writer-key:demo:writer,demo-reader-key:demo:reader,demo-admin-key:demo:admin,demo-platform-key:platform:admin"
+  YG_LLM_PROVIDER: ${YG_LLM_PROVIDER:-mock}          # mock = SIMULATED evaluator; set anthropic + YG_LLM_API_KEY for a real model
+  YG_LLM_API_KEY: ${YG_LLM_API_KEY:-}
+  YG_LLM_MODEL: ${YG_LLM_MODEL:-claude-haiku-5-5}
+  YG_WORKER_COUNT: ${YG_WORKER_COUNT:-4}
+
+services:
+  db:
+    image: postgres:16.6
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: yubiguard
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d yubiguard"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  api:
+    build: .
+    environment: *env
+    ports: ["8000:8000"]
+    depends_on:
+      db: { condition: service_healthy }
+
+  worker:                       # scale with: docker compose up --scale worker=3
+    build: .
+    command: ["python", "-m", "yubiguard.workers"]
+    environment: *env
+    healthcheck: { disable: true }   # image HEALTHCHECK probes the API port; not applicable here
+    depends_on:
+      db: { condition: service_healthy }
+
+  sample:                       # one-shot end-to-end sample evaluation (exit code 0 = all invariants verified)
+    build: .
+    command: ["python", "-m", "yubiguard.sample_run"]
+    environment:
+      YG_API_URL: http://api:8000
+      YG_SAMPLE_DIR: /app/sample_data
+      YG_SAMPLE_OUT: /out
+    volumes: ["./out:/out"]
+    healthcheck: { disable: true }
+    depends_on:
+      api: { condition: service_healthy }
+      worker: { condition: service_started }
+    restart: "no"
+
+  tests:                        # docker compose --profile test run --rm --build tests
+    profiles: ["test"]
+    build: { context: ., target: test }
+    command: ["python", "-m", "pytest"]
+    environment:
+      YG_TEST_DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:-postgres}@db:5432/yubiguard_test
+    healthcheck: { disable: true }
+    depends_on:
+      db: { condition: service_healthy }
+
+volumes:
+  pgdata:

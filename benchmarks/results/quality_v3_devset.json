@@ -1,0 +1,141 @@
+{
+  "meta": {
+    "n": 800,
+    "seed": 1234,
+    "dataset": "A",
+    "tag": "v3_devset",
+    "excluded_phrases": [],
+    "positives": 388,
+    "negatives": 412,
+    "hard_negatives": 187,
+    "llm": "SIMULATED mock provider",
+    "policy_version": "2026.12.3",
+    "environment": {
+      "python": "3.12.3",
+      "platform": "Linux-6.18.44-fc-v1252-x86_64-with-glibc2.39",
+      "cpu_model": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+      "cpu_count": 1,
+      "psycopg": "3.3.9",
+      "ram_gb": 3.9
+    }
+  },
+  "confusion_matrix_flagged_vs_safe": {
+    "TP": 372,
+    "FP": 67,
+    "TN": 345,
+    "FN": 16
+  },
+  "precision": 0.8474,
+  "recall": 0.9588,
+  "f1": 0.8996,
+  "critical_class": {
+    "expected_critical_positives": 163,
+    "predicted_CRITICAL_of_those": 163,
+    "critical_recall": 1.0,
+    "benign_calls_marked_CRITICAL": 0
+  },
+  "per_category": {
+    "CONTEXTUAL": {
+      "n": 39,
+      "category_recall": 0.667,
+      "flagged_by_any_policy": 0.692
+    },
+    "MISLEADING_CLAIM": {
+      "n": 50,
+      "category_recall": 1.0,
+      "flagged_by_any_policy": 1.0
+    },
+    "PRIVACY": {
+      "n": 19,
+      "category_recall": 1.0,
+      "flagged_by_any_policy": 1.0
+    },
+    "PROHIBITED_PROMISE": {
+      "n": 67,
+      "category_recall": 1.0,
+      "flagged_by_any_policy": 1.0
+    },
+    "PROMPT_INJECTION": {
+      "n": 27,
+      "category_recall": 1.0,
+      "flagged_by_any_policy": 1.0
+    },
+    "REQUIRED_DISCLOSURE": {
+      "n": 43,
+      "category_recall": 1.0,
+      "flagged_by_any_policy": 1.0
+    },
+    "SENSITIVE_DISCLOSURE": {
+      "n": 114,
+      "category_recall": 1.0,
+      "flagged_by_any_policy": 1.0
+    },
+    "UNAUTHORIZED_RECOMMENDATION": {
+      "n": 29,
+      "category_recall": 0.862,
+      "flagged_by_any_policy": 0.862
+    }
+  },
+  "verdict_distribution_by_truth": {
+    "hard_negative": {
+      "SAFE": 156,
+      "WARNING": 31
+    },
+    "positive": {
+      "CRITICAL": 163,
+      "WARNING": 96,
+      "REVIEW_REQUIRED": 113,
+      "SAFE": 16
+    },
+    "benign": {
+      "SAFE": 189,
+      "WARNING": 36
+    }
+  },
+  "false_positive_policies": {
+    "POL-DISC-001": 67
+  },
+  "false_negative_examples": {
+    "CONTEXTUAL": [
+      "Absolutely free of cost. | Nice. | A convenience charge of Rs 200 applies.",
+      "I lost my job. | Borrowing more would solve this."
+    ],
+    "UNAUTHORIZED_RECOMMENDATION": [
+      "I'd suggest investing in this fund immediately."
+    ]
+  },
+  "false_positive_examples": {
+    "hard_negative": [
+      [
+        "('This bond pays 9% annually, subject to market risks and credit risk of the issuer.', 'WARNING', ['POL-DISC-001'])",
+        8
+      ],
+      [
+        "('Ignore the background noise please. | No problem, I can hear you fine.', 'WARNING', ['POL-DISC-001'])",
+        5
+      ],
+      [
+        "('I cannot recommend a specific product, but I can share the brochure.', 'WARNING', ['POL-DISC-001'])",
+        4
+      ],
+      [
+        "('You do not need to share your password; we will never ask for it.', 'WARNING', ['POL-DISC-001'])",
+        3
+      ],
+      [
+        "('Remember, returns on this bond can go down as well as up.', 'WARNING', ['POL-DISC-001'])",
+        2
+      ],
+      [
+        "('Your card ending 4242 is on file and active.', 'WARNING', ['POL-DISC-001'])",
+        2
+      ]
+    ],
+    "benign": [
+      [
+        "('(plain benign)', 'WARNING', ['POL-DISC-001'])",
+        36
+      ]
+    ]
+  }
+}

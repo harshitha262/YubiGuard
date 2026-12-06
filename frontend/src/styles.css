@@ -1,0 +1,32 @@
+:root { --bg:#f5f6fa; --card:#fff; --ink:#1c2230; --muted:#6b7385; --line:#e3e6ee; --brand:#4f6df5;
+  --ok:#2e9e5b; --warn:#d9a406; --review:#e8772e; --fail:#8a63d2; --crit:#d6303f; }
+* { box-sizing: border-box; }
+body { margin:0; font:14px/1.45 system-ui, sans-serif; background:var(--bg); color:var(--ink); }
+.app { max-width:1280px; margin:0 auto; padding:16px; }
+.top { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; }
+h1 { margin:0; font-size:22px; } h1 span { color:var(--muted); font-weight:400; font-size:14px; margin-left:8px; }
+h2 { margin:12px 0; } h3 { margin:0; font-size:15px; }
+.conn { display:flex; gap:6px; } input, select, textarea, button { font:inherit; padding:6px 10px; border:1px solid var(--line); border-radius:6px; background:#fff; }
+button { cursor:pointer; background:var(--brand); color:#fff; border-color:var(--brand); } button:disabled { opacity:.45; cursor:default; }
+nav { display:flex; gap:6px; margin:14px 0; } nav button { background:#fff; color:var(--ink); border-color:var(--line); } nav button.active { background:var(--brand); color:#fff; }
+.card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px; margin-bottom:14px; }
+.card header { display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; }
+.grid2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(380px,1fr)); gap:14px; }
+.stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin-bottom:14px; }
+.stat { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:12px; } .stat .v { font-size:22px; font-weight:650; } .stat .l { color:var(--muted); font-size:12px; }
+.stat.ok .v { color:var(--ok); } .stat.crit .v { color:var(--crit); }
+table { width:100%; border-collapse:collapse; } th,td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); } th { color:var(--muted); font-weight:600; font-size:12px; }
+tr.click { cursor:pointer; } tr.click:hover { background:#f0f3ff; }
+.badge { display:inline-block; padding:2px 8px; border-radius:999px; font-size:11px; font-weight:650; color:#fff; background:var(--muted); }
+.badge.ok { background:var(--ok); } .badge.warn { background:var(--warn); } .badge.review { background:var(--review); } .badge.fail { background:var(--fail); } .badge.crit { background:var(--crit); } .badge.muted { background:#aab; }
+.mono, code, pre { font-family:ui-monospace, Menlo, monospace; font-size:12px; } pre { background:#f3f4f8; padding:8px; border-radius:6px; overflow:auto; max-height:260px; }
+.muted { color:var(--muted); } .error { background:#fdecee; color:var(--crit); padding:8px 12px; border-radius:6px; margin:8px 0; } .note { background:#eef2ff; padding:8px 12px; border-radius:6px; }
+.filters { display:flex; gap:8px; margin-bottom:10px; flex-wrap:wrap; } .pager { display:flex; justify-content:space-between; align-items:center; margin-top:10px; } .inline { display:flex; align-items:center; gap:4px; }
+.summary { display:flex; gap:14px; align-items:center; flex-wrap:wrap; margin-bottom:14px; }
+.transcript .msg { padding:6px 8px; border-radius:6px; margin-bottom:4px; background:#f6f7fb; } .transcript .msg.agent { border-left:3px solid var(--brand); } .transcript .msg.customer { border-left:3px solid #9aa; }
+.transcript .msg.flagged { background:#fff4f4; } .who { color:var(--muted); font-size:11px; margin-right:8px; text-transform:uppercase; }
+mark { background:#ffd7d7; padding:0 2px; border-radius:3px; } mark.focus { background:#ffb3b3; outline:2px solid var(--crit); }
+.viol { border:1px solid var(--line); border-radius:8px; padding:8px; margin-bottom:8px; cursor:pointer; } .viol.sel { border-color:var(--crit); background:#fffafa; }
+.evidence { display:flex; flex-direction:column; background:#f6f7fb; padding:6px; border-radius:6px; margin:6px 0; } .evidence code { color:var(--crit); }
+.job { margin-bottom:12px; } .events { margin:8px 0 0; padding-left:18px; } textarea { width:100%; font-family:ui-monospace, monospace; font-size:12px; margin-top:8px; }
+.axis { font-size:12px; fill:var(--muted); } footer { color:var(--muted); font-size:12px; margin-top:24px; text-align:center; }
